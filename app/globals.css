@@ -15,26 +15,28 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    /* Arcilla 06: hueso, azul petróleo, madera/beige, barro */
+    --background: 39.1 41.8% 89.2%;
+    --foreground: 201.2 21.5% 15.5%;
+    --card: 42.9 100% 98.6%;
+    --card-foreground: 201.2 21.5% 15.5%;
+    --popover: 42.9 100% 98.6%;
+    --popover-foreground: 201.2 21.5% 15.5%;
+    --primary: 201.6 36.2% 27.1%;
+    --primary-foreground: 42.9 100% 98.6%;
+    --secondary: 38.6 46.7% 94.1%;
+    --secondary-foreground: 201.6 36.2% 27.1%;
+    --muted: 38.6 46.7% 94.1%;
+    --muted-foreground: 202.9 11% 37.5%;
+    --accent: 38.8 39.5% 74.7%;
+    --accent-foreground: 201.2 21.5% 15.5%;
+    --destructive: 17.9 56.3% 42.2%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 38.8 39.5% 74.7%;
+    --input: 38.8 39.5% 74.7%;
+    --ring: 201.6 36.2% 27.1%;
+    --barro: 17.9 56.3% 42.2%;
+    --radius: 0.875rem;
   }
 
   .dark {
