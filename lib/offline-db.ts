@@ -22,7 +22,11 @@ export interface PendingTransaction {
   employee_id: string | null
   amount: number
   payment_method: string
-  items: Array<{ service_id: string; name: string; price: number; qty: number }>
+  items: Array<{ service_id: string; name: string; price: number; qty: number; kind?: string }>
+  /** Extra transaction columns (payments, tip, shift…) inserted as-is on sync */
+  extra?: Record<string, unknown>
+  /** Pieces (folios) to create once the transaction is synced */
+  pieces?: Array<Record<string, unknown>>
   /** ISO timestamp — generated locally */
   created_at: string
   /** false until successfully synced to Supabase */

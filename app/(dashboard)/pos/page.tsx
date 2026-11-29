@@ -4,33 +4,29 @@ import { POSTerminal } from './pos-terminal'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { History } from 'lucide-react'
-import { formatInBusinessTimezone } from '@/lib/utils'
 import { redirect } from 'next/navigation'
 import { getAuthUser } from '@/lib/auth-user'
 import { getBusinessForOwner } from '@/lib/business'
 
 interface SearchParams {
-  bookingId?: string
-  clientId?: string
-  serviceId?: string
-  staffId?: string
+  add?: string
 }
 
 export default async function POSPage(props: { searchParams: Promise<SearchParams> }) {
-  const searchParams = await props.searchParams;
+  const searchParams = await props.searchParams
   const supabase = await createClient()
   const user = await getAuthUser()
 
   const business = await getBusinessForOwner(user!.id)
-
   if (!business) redirect('/onboarding')
 
-  const [{ data: services }, { data: employees }, { data: clients }] = await Promise.all([
+  const [{ data: services }, { data: employees }, { data: clients }, { data: tabs }, { data: shift }] = await Promise.all([
     supabase
       .from('services')
-      .select('id, name, price, duration_min, category')
+      .select('id, name, price, duration_min, category, kind, piece_code, size_label, min_qty')
       .eq('business_id', business.id)
       .eq('is_active', true)
+      .order('category')
       .order('name'),
     supabase
       .from('employees')
@@ -43,39 +39,19 @@ export default async function POSPage(props: { searchParams: Promise<SearchParam
       .select('id, name, phone')
       .eq('business_id', business.id)
       .order('name')
-      .limit(200),
+      .limit(500),
+    supabase
+      .from('open_tabs')
+      .select('id, label, items, client_id, people')
+      .eq('business_id', business.id)
+      .order('created_at'),
+    supabase
+      .from('cash_shifts')
+      .select('id, opened_by, opened_at')
+      .eq('business_id', business.id)
+      .eq('status', 'open')
+      .maybeSingle(),
   ])
-
-  // ── Booking context: prefill POS from an appointment ──────────────────────
-  let bookingContext: {
-    bookingId: string
-    clientId: string
-    serviceId: string
-    staffId: string
-    label: string
-  } | undefined
-
-  if (searchParams.bookingId) {
-    const { data: appt } = await supabase
-      .from('appointments')
-      .select('id, starts_at, clients(name), services(name), employees(id, name)')
-      .eq('id', searchParams.bookingId)
-      .eq('business_id', business.id) // security: only own business
-      .maybeSingle()
-
-    if (appt) {
-      const clientName = (appt.clients as { name: string } | null)?.name ?? 'Walk-in'
-      const serviceName = (appt.services as { name: string } | null)?.name ?? ''
-      const tz = business.timezone ?? 'UTC'
-      bookingContext = {
-        bookingId: appt.id,
-        clientId: searchParams.clientId ?? '',
-        serviceId: searchParams.serviceId ?? '',
-        staffId: searchParams.staffId ?? (appt.employees as { id: string; name: string } | null)?.id ?? '',
-        label: `${clientName} — ${serviceName} — ${formatInBusinessTimezone(appt.starts_at, tz, 'time')}`,
-      }
-    }
-  }
 
   const t = await getTranslations('pos')
 
@@ -84,18 +60,21 @@ export default async function POSPage(props: { searchParams: Promise<SearchParam
       <Header
         title={t('title')}
         actions={
-          <Link href="/pos/history" className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 border border-gray-200 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors">
-            <History className="w-4 h-4" /> Sales history
+          <Link href="/pos/history" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground border border-border rounded-lg px-3 py-1.5 hover:bg-card transition-colors">
+            <History className="w-4 h-4" /> Historial de ventas
           </Link>
         }
       />
       <POSTerminal
         businessId={business.id}
+        businessName={business.name}
         currency={business.currency}
         services={services ?? []}
         employees={employees ?? []}
         clients={clients ?? []}
-        bookingContext={bookingContext}
+        openTabs={tabs ?? []}
+        shift={shift ?? null}
+        initialAddId={searchParams.add}
       />
     </>
   )
