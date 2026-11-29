@@ -52,6 +52,7 @@ export type Database = {
           enabled_modules: string[] | null
           created_at: string
           updated_at: string
+          owner_pin_hash: string | null
         }
         Insert: {
           id?: string
@@ -95,6 +96,7 @@ export type Database = {
           enabled_modules?: string[] | null
           created_at?: string
           updated_at?: string
+          owner_pin_hash?: string | null
         }
         Update: {
           id?: string
@@ -138,6 +140,7 @@ export type Database = {
           enabled_modules?: string[] | null
           created_at?: string
           updated_at?: string
+          owner_pin_hash?: string | null
         }
         Relationships: {
           foreignKeyName: string
@@ -206,6 +209,11 @@ export type Database = {
           is_active: boolean
           capacity: number
           created_at: string
+          kind: string
+          piece_code: string | null
+          size_label: string | null
+          cost_price: number | null
+          min_qty: number | null
         }
         Insert: {
           id?: string
@@ -218,6 +226,11 @@ export type Database = {
           is_active?: boolean
           capacity?: number
           created_at?: string
+          kind?: string
+          piece_code?: string | null
+          size_label?: string | null
+          cost_price?: number | null
+          min_qty?: number | null
         }
         Update: {
           id?: string
@@ -230,6 +243,11 @@ export type Database = {
           is_active?: boolean
           capacity?: number
           created_at?: string
+          kind?: string
+          piece_code?: string | null
+          size_label?: string | null
+          cost_price?: number | null
+          min_qty?: number | null
         }
         Relationships: [
           {
@@ -393,6 +411,14 @@ export type Database = {
           items: Json
           receipt_number: string | null
           created_at: string
+          payments: Json
+          tip: number
+          discount: number
+          table_label: string | null
+          shift_id: string | null
+          barra_amount: number
+          ceramica_amount: number
+          is_deposit: boolean
         }
         Insert: {
           id?: string
@@ -406,6 +432,14 @@ export type Database = {
           items?: Json
           receipt_number?: string | null
           created_at?: string
+          payments?: Json
+          tip?: number
+          discount?: number
+          table_label?: string | null
+          shift_id?: string | null
+          barra_amount?: number
+          ceramica_amount?: number
+          is_deposit?: boolean
         }
         Update: {
           id?: string
@@ -419,6 +453,14 @@ export type Database = {
           items?: Json
           receipt_number?: string | null
           created_at?: string
+          payments?: Json
+          tip?: number
+          discount?: number
+          table_label?: string | null
+          shift_id?: string | null
+          barra_amount?: number
+          ceramica_amount?: number
+          is_deposit?: boolean
         }
         Relationships: [
           {
@@ -637,9 +679,237 @@ export type Database = {
           }
         ]
       }
+      open_tabs: {
+        Row: {
+          id: string
+          business_id: string
+          label: string
+          client_id: string | null
+          items: Json
+          people: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          label: string
+          client_id?: string | null
+          items?: Json
+          people?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          label?: string
+          client_id?: string | null
+          items?: Json
+          people?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cash_shifts: {
+        Row: {
+          id: string
+          business_id: string
+          opened_by: string
+          opened_at: string
+          opening_float: number
+          closed_at: string | null
+          closed_by: string | null
+          expected_cash: number | null
+          counted_cash: number | null
+          difference: number | null
+          count_detail: Json | null
+          notes: string | null
+          status: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          opened_by: string
+          opened_at?: string
+          opening_float?: number
+          closed_at?: string | null
+          closed_by?: string | null
+          expected_cash?: number | null
+          counted_cash?: number | null
+          difference?: number | null
+          count_detail?: Json | null
+          notes?: string | null
+          status?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          opened_by?: string
+          opened_at?: string
+          opening_float?: number
+          closed_at?: string | null
+          closed_by?: string | null
+          expected_cash?: number | null
+          counted_cash?: number | null
+          difference?: number | null
+          count_detail?: Json | null
+          notes?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      cash_movements: {
+        Row: {
+          id: string
+          business_id: string
+          shift_id: string
+          type: string
+          amount: number
+          reason: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          shift_id: string
+          type: string
+          amount: number
+          reason: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          shift_id?: string
+          type?: string
+          amount?: number
+          reason?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      firings: {
+        Row: {
+          id: string
+          business_id: string
+          fired_on: string
+          place: string
+          cost: number
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          fired_on: string
+          place?: string
+          cost?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          fired_on?: string
+          place?: string
+          cost?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      pieces: {
+        Row: {
+          id: string
+          business_id: string
+          transaction_id: string | null
+          client_id: string | null
+          service_id: string | null
+          folio: string | null
+          piece_name: string
+          customer_name: string | null
+          customer_phone: string | null
+          status: string
+          painted_at: string
+          due_internal: string | null
+          celebration_date: string | null
+          firing_id: string | null
+          ready_at: string | null
+          hold_until: string | null
+          notified_at: string | null
+          delivered_at: string | null
+          balance_due: number
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          transaction_id?: string | null
+          client_id?: string | null
+          service_id?: string | null
+          folio?: string | null
+          piece_name: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          status?: string
+          painted_at?: string
+          due_internal?: string | null
+          celebration_date?: string | null
+          firing_id?: string | null
+          ready_at?: string | null
+          hold_until?: string | null
+          notified_at?: string | null
+          delivered_at?: string | null
+          balance_due?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          transaction_id?: string | null
+          client_id?: string | null
+          service_id?: string | null
+          folio?: string | null
+          piece_name?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          status?: string
+          painted_at?: string
+          due_internal?: string | null
+          celebration_date?: string | null
+          firing_id?: string | null
+          ready_at?: string | null
+          hold_until?: string | null
+          notified_at?: string | null
+          delivered_at?: string | null
+          balance_due?: number
+          notes?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
+      set_owner_pin: {
+        Args: { p_business_id: string; p_pin: string }
+        Returns: undefined
+      }
+      check_owner_pin: {
+        Args: { p_business_id: string; p_pin: string }
+        Returns: boolean
+      }
+      has_owner_pin: {
+        Args: { p_business_id: string }
+        Returns: boolean
+      }
       get_booked_slots: {
         Args: Record<string, unknown>
         Returns: {
