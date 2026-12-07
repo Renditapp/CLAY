@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import {
   Plus, Minus, Trash2, CheckCircle2, Printer, Coffee, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
 } from 'lucide-react'
-import { QuickPhotoButton } from '@/components/arcilla/photo-capture'
+import { PhotoCapture } from '@/components/arcilla/photo-capture'
 import { ServiceNoteForm } from '@/components/arcilla/service-note-form'
 import { uploadPhoto, getTakenBy, pieceLabelLines } from '@/lib/photos'
 import { printPieceCards } from '@/lib/print-card'
@@ -532,7 +532,7 @@ export function POSTerminal({
                 <div className="font-semibold">Piezas pintadas</div>
                 <button onClick={() => printPieceCards(success.folios.map((f) => { const l = pieceFacts(f).label; return { title: l[0], lines: l.slice(1) } }))}
                   className="h-11 px-3 rounded-lg border border-primary text-primary text-sm font-semibold flex items-center gap-1.5">
-                  <Printer className="w-4 h-4" /> Imprimir tarjetas
+                  <Printer className="w-4 h-4" /> Imprimir tarjetas de registro
                 </button>
               </div>
               {success.folios.map((f) => {
@@ -545,7 +545,7 @@ export function POSTerminal({
                       <div className="text-xs">Entrega: <strong>{facts.delivery.text}</strong></div>
                       <div className="text-xs">Quema: <strong>{facts.firingText}</strong></div>
                     </div>
-                    <QuickPhotoButton onFile={(file) => takePiecePhoto(f, file)} busy={photoBusy === f.id} count={photoCounts[f.id]} />
+                    <div className="shrink-0 w-64"><PhotoCapture compact onFile={(file) => takePiecePhoto(f, file)} busy={photoBusy === f.id} />{photoCounts[f.id] ? <p className="text-xs text-muted-foreground mt-1">{photoCounts[f.id]} foto(s) guardada(s)</p> : null}</div>
                   </div>
                 )
               })}
