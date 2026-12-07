@@ -10,12 +10,13 @@ type PieceInsert = Database['public']['Tables']['pieces']['Insert']
 import { formatCurrency } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
-  Plus, Minus, Trash2, CheckCircle2, Printer, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
+  Plus, Minus, Trash2, CheckCircle2, Printer, Coffee, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
 } from 'lucide-react'
 import { QuickPhotoButton } from '@/components/arcilla/photo-capture'
 import { ServiceNoteForm } from '@/components/arcilla/service-note-form'
 import { uploadPhoto, getTakenBy, pieceLabelLines } from '@/lib/photos'
 import { printPieceCards } from '@/lib/print-card'
+import { MILK_OPTIONS, milkLabel, printComanda, printCustomerTicket, type Milk } from '@/lib/print-ticket'
 import {
   cacheData, getCachedData, queueTransaction, getPendingTransactions, markTransactionSynced, getPendingCount,
   type CachedService, type CachedEmployee, type CachedClient,
@@ -30,10 +31,12 @@ import {
 interface Service {
   id: string; name: string; price: number; duration_min: number; category: string | null
   kind?: string | null; piece_code?: string | null; size_label?: string | null; min_qty?: number | null
+  image_url?: string | null; asks_milk?: boolean | null
 }
 interface Employee { id: string; name: string }
 interface Client { id: string; name: string; phone: string | null }
-interface CartItem { service: Service; qty: number }
+interface CartItem { key: string; service: Service; qty: number; milk?: Milk | null; sent?: number }
+const itemKey = (serviceId: string, milk?: Milk | null) => `${serviceId}:${milk ?? ''}`
 interface OpenTab { id: string; label: string; items: unknown; client_id: string | null; people?: number | null }
 interface Shift { id: string; opened_by: string; opened_at: string }
 
@@ -48,6 +51,8 @@ interface POSTerminalProps {
   shift: Shift | null
   initialAddId?: string
   pieceSettings?: PieceSettings
+  /** Cargo por leche vegetal ($12). */
+  plantMilkExtra?: number
 }
 
 interface SoldPiece {
@@ -59,7 +64,7 @@ const kindOf = (s: Service): ProductKind => (s.kind ?? 'barra') as ProductKind
 export function POSTerminal({
   businessId, businessName, currency, services: initialServices, employees: initialEmployees,
   clients: initialClients, openTabs: initialTabs, shift, initialAddId,
-  pieceSettings = DEFAULT_PIECE_SETTINGS,
+  pieceSettings = DEFAULT_PIECE_SETTINGS, plantMilkExtra = 12,
 }: POSTerminalProps) {
   const supabase = createClient()
   const router = useRouter()
@@ -105,6 +110,7 @@ export function POSTerminal({
   const [success, setSuccess] = useState<null | {
     receipt: string; total: number; change: number; folios: SoldPiece[]; offline: boolean; phone: string
     transactionId: string | null; clientId: string | null; customerName: string
+    lines: { name: string; qty: number; price: number; milk?: Milk | null }[]; discount: number; tip: number; payLabel: string; at: string
   }>(null)
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({})
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
@@ -148,7 +154,7 @@ export function POSTerminal({
   useEffect(() => {
     if (!initialAddId) return
     const svc = initialServices.find((s) => s.id === initialAddId)
-    if (svc) { setCart([{ service: svc, qty: 1 }]); setKindTab(kindOf(svc)) }
+    if (svc) { setCart([{ key: itemKey(svc.id), service: svc, qty: 1 }]); setKindTab(kindOf(svc)) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -186,19 +192,35 @@ export function POSTerminal({
   useEffect(() => { if (isOnline && pendingCount > 0) syncQueue() }, [isOnline, pendingCount, syncQueue])
 
   // ─── Cart helpers ─────────────────────────────────────────────────────────
-  const addToCart = (service: Service) => {
+  /** Price of one unit, with the plant-milk charge when it applies. */
+  const unitPrice = (i: { service: Service; milk?: Milk | null }) => i.service.price + (i.milk === 'vegetal' ? plantMilkExtra : 0)
+  const [milkFor, setMilkFor] = useState<Service | null>(null)
+
+  const addToCart = (service: Service, milk?: Milk | null) => {
+    if (service.asks_milk && milk === undefined) { setMilkFor(service); return }
+    const key = itemKey(service.id, milk)
     setCart((prev) => {
-      const existing = prev.find((i) => i.service.id === service.id)
-      if (existing) return prev.map((i) => i.service.id === service.id ? { ...i, qty: i.qty + 1 } : i)
+      const existing = prev.find((i) => i.key === key)
+      if (existing) return prev.map((i) => i.key === key ? { ...i, qty: i.qty + 1 } : i)
       const startQty = kindOf(service) === 'paquete' && service.min_qty ? service.min_qty : 1
-      return [...prev, { service, qty: startQty }]
+      return [...prev, { key, service, qty: startQty, milk: milk ?? null, sent: 0 }]
     })
   }
-  const updateQty = (id: string, delta: number) =>
-    setCart((prev) => prev.map((i) => i.service.id === id ? { ...i, qty: i.qty + delta } : i).filter((i) => i.qty > 0))
+  const updateQty = (key: string, delta: number) =>
+    setCart((prev) => prev.map((i) => i.key === key ? { ...i, qty: i.qty + delta, sent: Math.min(i.sent ?? 0, i.qty + delta) } : i).filter((i) => i.qty > 0))
 
-  const barraTotal = cart.filter((i) => kindOf(i.service) === 'barra').reduce((s, i) => s + i.service.price * i.qty, 0)
-  const ceramicaTotal = cart.filter((i) => kindOf(i.service) !== 'barra').reduce((s, i) => s + i.service.price * i.qty, 0)
+  /** Bar items not yet sent to the bar printer. */
+  const pendingComanda = cart.filter((i) => kindOf(i.service) === 'barra' && (i.sent ?? 0) < i.qty)
+  function sendComanda() {
+    if (pendingComanda.length === 0) return
+    const who = tabs.find((t) => t.id === activeTabId)?.label
+      ?? activeClients.find((c) => c.id === selectedClient)?.name ?? customerName.trim()
+    printComanda(pendingComanda.map((i) => ({ name: i.service.name, qty: i.qty - (i.sent ?? 0), milk: i.milk })), who)
+    setCart((prev) => prev.map((i) => kindOf(i.service) === 'barra' ? { ...i, sent: i.qty } : i))
+  }
+
+  const barraTotal = cart.filter((i) => kindOf(i.service) === 'barra').reduce((s, i) => s + unitPrice(i) * i.qty, 0)
+  const ceramicaTotal = cart.filter((i) => kindOf(i.service) !== 'barra').reduce((s, i) => s + unitPrice(i) * i.qty, 0)
   const subtotal = barraTotal + ceramicaTotal
   const afterDiscount = Math.max(0, subtotal - discount)
   const tip = Math.round(afterDiscount * TIP_OPTIONS[tipIdx])
@@ -225,14 +247,14 @@ export function POSTerminal({
   }, [visible])
 
   // ─── Open tabs: load, autosave, create, close ─────────────────────────────
-  const serializeCart = (c: CartItem[]) => c.map((i) => ({ service_id: i.service.id, qty: i.qty }))
+  const serializeCart = (c: CartItem[]) => c.map((i) => ({ service_id: i.service.id, qty: i.qty, milk: i.milk ?? null, sent: i.sent ?? 0 }))
   const loadTab = (tab: OpenTab | null) => {
     skipSave.current = true
     setActiveTabId(tab?.id ?? null)
-    const items = Array.isArray(tab?.items) ? (tab!.items as { service_id: string; qty: number }[]) : []
+    const items = Array.isArray(tab?.items) ? (tab!.items as { service_id: string; qty: number; milk?: Milk | null; sent?: number }[]) : []
     setCart(items.flatMap((it) => {
       const svc = activeServices.find((s) => s.id === it.service_id)
-      return svc ? [{ service: svc, qty: it.qty }] : []
+      return svc ? [{ key: itemKey(svc.id, it.milk), service: svc, qty: it.qty, milk: it.milk ?? null, sent: it.sent ?? 0 }] : []
     }))
     setSelectedClient(tab?.client_id ?? '')
   }
@@ -354,7 +376,10 @@ export function POSTerminal({
     }
     setLoading(true)
     setError('')
-    const items = cart.map((i) => ({ service_id: i.service.id, name: i.service.name, price: i.service.price, qty: i.qty, kind: kindOf(i.service) }))
+    const items = cart.map((i) => ({
+      service_id: i.service.id, name: i.service.name + (i.milk ? ` · ${milkLabel(i.milk).toLowerCase()}` : ''),
+      price: unitPrice(i), qty: i.qty, kind: kindOf(i.service), milk: i.milk ?? null,
+    }))
     const client = activeClients.find((c) => c.id === selectedClient)
     const name = client?.name ?? customerName.trim()
     const phone = client?.phone ?? customerPhone.trim()
@@ -439,6 +464,8 @@ export function POSTerminal({
       setSuccess({
         receipt, total, change: changeGiven, folios, offline: !isOnline, phone,
         transactionId, clientId: selectedClient || null, customerName: name,
+        lines: cart.map((i) => ({ name: i.service.name, qty: i.qty, price: unitPrice(i), milk: i.milk })),
+        discount, tip, payLabel: payments.map((p) => `${payLabel(p.method)} ${money(p.amount)}`).join(' + '), at: new Date().toISOString(),
       })
       setPhotoCounts({}); setPhotoMsg(''); setShowServiceNote(false); setServiceSaved(false)
       skipSave.current = true
@@ -558,6 +585,16 @@ export function POSTerminal({
             </a>
             <Button onClick={() => setSuccess(null)} className="flex-1 h-12">Nueva venta</Button>
           </div>
+          <button
+            onClick={() => printCustomerTicket({
+              business: businessName, receipt: success.receipt, at: new Date(success.at), customer: success.customerName,
+              lines: success.lines, discount: success.discount, tip: success.tip, total: success.total, payments: success.payLabel,
+              pieces: success.folios.map((f) => ({ folio: f.folio, name: f.name, delivery: deliveryInfo(f.painted, pieceSettings).text })),
+              money,
+            })}
+            className="w-full h-12 rounded-xl border border-border font-semibold flex items-center justify-center gap-2">
+            <Printer className="w-4 h-4" /> Imprimir ticket del cliente
+          </button>
         </div>
       </div>
     )
@@ -656,10 +693,14 @@ export function POSTerminal({
                 {list.map((s) => (
                   <button key={s.id} onClick={() => addToCart(s)}
                     className="text-left min-h-[96px] p-3.5 bg-card rounded-2xl border border-border hover:border-primary transition-colors flex flex-col justify-between">
+                    {s.image_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.image_url} alt="" loading="lazy" className="w-full aspect-square object-cover rounded-xl mb-2 bg-white" />
+                    )}
                     <span className="text-[15px] font-semibold leading-snug">{s.name}</span>
                     <span className="flex items-baseline justify-between gap-2 mt-2">
                       <span className="text-xs text-muted-foreground">
-                        {s.size_label ?? (s.min_qty ? `Mín. ${s.min_qty}` : '')}
+                        {s.size_label ?? (s.min_qty ? `Mín. ${s.min_qty}` : s.asks_milk ? 'Elige leche' : '')}
                       </span>
                       <span className="text-base font-bold text-primary">{money(s.price)}</span>
                     </span>
@@ -687,17 +728,18 @@ export function POSTerminal({
             ) : cart.map((item) => {
               const cer = kindOf(item.service) !== 'barra'
               return (
-                <div key={item.service.id} className="flex items-center gap-2 pb-3 border-b border-secondary">
+                <div key={item.key} className="flex items-center gap-2 pb-3 border-b border-secondary">
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{item.service.name}</div>
                     <div className={`text-xs ${cer ? 'text-barro' : 'text-muted-foreground'}`}>
-                      {money(item.service.price)} · {cer ? (makesFolio(kindOf(item.service)) ? 'Cerámica · crea folio' : 'Cerámica') : 'Barra'}
+                      {money(unitPrice(item))} · {cer ? (makesFolio(kindOf(item.service)) ? 'Cerámica · crea folio' : 'Cerámica') : item.milk ? `${milkLabel(item.milk)}${item.milk === 'vegetal' ? ` (+${money(plantMilkExtra)})` : ''}` : 'Barra'}
+                      {!cer && (item.sent ?? 0) >= item.qty && ' · en barra'}
                     </div>
                   </div>
-                  <button onClick={() => updateQty(item.service.id, -1)} aria-label="Quitar uno" className="w-11 h-11 rounded-xl border border-border bg-background flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+                  <button onClick={() => updateQty(item.key, -1)} aria-label="Quitar uno" className="w-11 h-11 rounded-xl border border-border bg-background flex items-center justify-center"><Minus className="w-4 h-4" /></button>
                   <span className="w-6 text-center font-semibold">{item.qty}</span>
-                  <button onClick={() => updateQty(item.service.id, 1)} aria-label="Agregar uno" className="w-11 h-11 rounded-xl border border-border bg-background flex items-center justify-center"><Plus className="w-4 h-4" /></button>
-                  <button onClick={() => setCart((c) => c.filter((i) => i.service.id !== item.service.id))} aria-label="Quitar producto" className="w-9 h-11 flex items-center justify-center text-barro"><Trash2 className="w-4 h-4" /></button>
+                  <button onClick={() => updateQty(item.key, 1)} aria-label="Agregar uno" className="w-11 h-11 rounded-xl border border-border bg-background flex items-center justify-center"><Plus className="w-4 h-4" /></button>
+                  <button onClick={() => setCart((c) => c.filter((i) => i.key !== item.key))} aria-label="Quitar producto" className="w-9 h-11 flex items-center justify-center text-barro"><Trash2 className="w-4 h-4" /></button>
                 </div>
               )
             })}
@@ -755,12 +797,34 @@ export function POSTerminal({
             <div className="flex justify-between text-sm text-muted-foreground"><span>Cerámica</span><span>{money(ceramicaTotal)}</span></div>
             {discount > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>Descuento</span><span>− {money(discount)}</span></div>}
             <div className="flex justify-between items-baseline pt-1"><span className="font-semibold">Total</span><span className="font-display text-3xl text-primary">{money(afterDiscount)}</span></div>
+            <button onClick={sendComanda} disabled={pendingComanda.length === 0}
+              className="w-full h-12 rounded-xl border border-primary text-primary font-semibold flex items-center justify-center gap-2 disabled:opacity-40">
+              <Printer className="w-4 h-4" /> Mandar comanda a barra{pendingComanda.length ? ` (${pendingComanda.reduce((s, i) => s + i.qty - (i.sent ?? 0), 0)})` : ''}
+            </button>
             <Button onClick={startPaying} disabled={cart.length === 0 || !shift} className="w-full h-14 text-lg bg-barro hover:bg-barro/90 text-white">
               Cobrar {money(afterDiscount)}
             </Button>
           </div>
         </aside>
       </div>
+
+      {/* Milk chooser */}
+      {milkFor && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Elegir leche"
+          onClick={(e) => { if (e.target === e.currentTarget) setMilkFor(null) }}>
+          <div className="bg-background rounded-3xl p-6 w-full max-w-sm space-y-3">
+            <div className="flex items-center gap-2 text-primary"><Coffee className="w-5 h-5" /><h2 className="font-display text-xl">{milkFor.name}</h2></div>
+            <p className="text-sm text-muted-foreground">¿Con qué leche? Así le llega a barra.</p>
+            {MILK_OPTIONS.map((o) => (
+              <button key={o.milk} onClick={() => { addToCart(milkFor, o.milk); setMilkFor(null) }}
+                className={`w-full h-14 rounded-2xl text-lg font-semibold ${o.milk === 'vegetal' ? 'bg-barro text-white' : 'border border-primary text-primary'}`}>
+                {o.label}{o.milk === 'vegetal' ? ` +${money(plantMilkExtra)}` : ''}
+              </button>
+            ))}
+            <button onClick={() => setMilkFor(null)} className="w-full h-11 text-sm underline">Cancelar</button>
+          </div>
+        </div>
+      )}
 
       {/* Payment sheet */}
       {paying && (

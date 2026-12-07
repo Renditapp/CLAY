@@ -23,7 +23,7 @@ export default async function POSPage(props: { searchParams: Promise<SearchParam
   const [{ data: services }, { data: employees }, { data: clients }, { data: tabs }, { data: shift }] = await Promise.all([
     supabase
       .from('services')
-      .select('id, name, price, duration_min, category, kind, piece_code, size_label, min_qty')
+      .select('id, name, price, duration_min, category, kind, piece_code, size_label, min_qty, image_url, asks_milk')
       .eq('business_id', business.id)
       .eq('is_active', true)
       .order('category')
@@ -75,6 +75,7 @@ export default async function POSPage(props: { searchParams: Promise<SearchParam
         openTabs={tabs ?? []}
         shift={shift ?? null}
         initialAddId={searchParams.add}
+        plantMilkExtra={Number(business.plant_milk_extra ?? 12)}
         pieceSettings={{ delivery_days: business.delivery_days ?? 15, delivery_days_max: business.delivery_days_max ?? 20, kiln_capacity: business.kiln_capacity ?? 40 }}
       />
     </>

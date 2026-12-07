@@ -191,4 +191,9 @@ begin
   (b, 'Paquete Escuelas (por alumno)', 299, 0, 'Paquetes', 'paquete', null, null, null, 15),
   (b, 'Paquete Peque (por niño)', 1, 0, 'Paquetes', 'paquete', null, null, null, 8);
   -- PRECIO PENDIENTE: el paquete Peque quedó en $1. Cámbialo en Ajustes → Servicios.
+  -- Foto en bizcocho de cada pieza y leche en bebidas (migración 042)
+  update public.services set image_url = '/piezas/' || piece_code || '.jpg'
+   where business_id = b and kind = 'ceramica' and piece_code is not null and piece_code <> 'NUEV-POR-CONFIRMAR-134';
+  update public.services set asks_milk = true
+   where business_id = b and kind = 'barra' and name ~* '(latte|capuchino|moka|matcha|chocolate|chai|frapp)' and name !~* 'galleta';
 end $$;

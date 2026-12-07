@@ -57,6 +57,7 @@ export type Database = {
           delivery_days_max: number
           kiln_capacity: number
           late_tolerance_min: number
+          plant_milk_extra: number
         }
         Insert: {
           id?: string
@@ -105,6 +106,7 @@ export type Database = {
           delivery_days_max?: number
           kiln_capacity?: number
           late_tolerance_min?: number
+          plant_milk_extra?: number
         }
         Update: {
           id?: string
@@ -153,6 +155,7 @@ export type Database = {
           delivery_days_max?: number
           kiln_capacity?: number
           late_tolerance_min?: number
+          plant_milk_extra?: number
         }
         Relationships: {
           foreignKeyName: string
@@ -229,6 +232,8 @@ export type Database = {
           size_label: string | null
           cost_price: number | null
           min_qty: number | null
+          image_url: string | null
+          asks_milk: boolean
         }
         Insert: {
           id?: string
@@ -246,6 +251,8 @@ export type Database = {
           size_label?: string | null
           cost_price?: number | null
           min_qty?: number | null
+          image_url?: string | null
+          asks_milk?: boolean
         }
         Update: {
           id?: string
@@ -263,6 +270,8 @@ export type Database = {
           size_label?: string | null
           cost_price?: number | null
           min_qty?: number | null
+          image_url?: string | null
+          asks_milk?: boolean
         }
         Relationships: [
           {
