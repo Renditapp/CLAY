@@ -69,7 +69,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Protected routes — redirect unauthenticated users to login
-  const protectedPaths = ['/dashboard', '/pos', '/crm', '/inventory', '/booking', '/settings', '/piezas', '/cotizador', '/corte']
+  const protectedPaths = ['/dashboard', '/pos', '/crm', '/inventory', '/booking', '/settings', '/piezas', '/cotizador', '/corte', '/servicio']
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p))
 
   if (isProtected && !user) {

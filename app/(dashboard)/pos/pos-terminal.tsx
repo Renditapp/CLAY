@@ -10,8 +10,11 @@ type PieceInsert = Database['public']['Tables']['pieces']['Insert']
 import { formatCurrency } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
-  Plus, Minus, Trash2, CheckCircle2, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle,
+  Plus, Minus, Trash2, CheckCircle2, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
 } from 'lucide-react'
+import { QuickPhotoButton } from '@/components/arcilla/photo-capture'
+import { ServiceNoteForm } from '@/components/arcilla/service-note-form'
+import { uploadPhoto, getTakenBy } from '@/lib/photos'
 import {
   cacheData, getCachedData, queueTransaction, getPendingTransactions, markTransactionSynced, getPendingCount,
   type CachedService, type CachedEmployee, type CachedClient,
@@ -92,8 +95,14 @@ export function POSTerminal({
 
   // ─── Result ───────────────────────────────────────────────────────────────
   const [success, setSuccess] = useState<null | {
-    receipt: string; total: number; change: number; folios: { folio: string; name: string }[]; offline: boolean; phone: string
+    receipt: string; total: number; change: number; folios: { id: string; folio: string; name: string }[]; offline: boolean; phone: string
+    transactionId: string | null; clientId: string | null; customerName: string
   }>(null)
+  const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({})
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null)
+  const [photoMsg, setPhotoMsg] = useState('')
+  const [showServiceNote, setShowServiceNote] = useState(false)
+  const [serviceSaved, setServiceSaved] = useState(false)
 
   // ─── Offline ──────────────────────────────────────────────────────────────
   const [isOnline, setIsOnline] = useState(true)
@@ -365,7 +374,8 @@ export function POSTerminal({
 
     try {
       let receipt = ''
-      let folios: { folio: string; name: string }[] = []
+      let folios: { id: string; folio: string; name: string }[] = []
+      let transactionId: string | null = null
       if (!isOnline) {
         const queued = await queueTransaction({
           business_id: businessId,
@@ -392,12 +402,13 @@ export function POSTerminal({
         }).select('id, receipt_number').single()
         if (e) throw e
         receipt = data.receipt_number ?? ''
+        transactionId = data.id
         if (pieceRows.length) {
           const { data: created, error: pErr } = await supabase.from('pieces')
             .insert(pieceRows.map((p) => ({ ...p, transaction_id: data.id })))
-            .select('folio, piece_name')
+            .select('id, folio, piece_name')
           if (pErr) throw pErr
-          folios = (created ?? []).map((p) => ({ folio: p.folio ?? '', name: p.piece_name }))
+          folios = (created ?? []).map((p) => ({ id: p.id, folio: p.folio ?? '', name: p.piece_name }))
         }
         if (activeTabId) {
           await supabase.from('open_tabs').delete().eq('id', activeTabId)
@@ -405,7 +416,11 @@ export function POSTerminal({
         }
         router.refresh()
       }
-      setSuccess({ receipt, total, change: changeGiven, folios, offline: !isOnline, phone })
+      setSuccess({
+        receipt, total, change: changeGiven, folios, offline: !isOnline, phone,
+        transactionId, clientId: selectedClient || null, customerName: name,
+      })
+      setPhotoCounts({}); setPhotoMsg(''); setShowServiceNote(false); setServiceSaved(false)
       skipSave.current = true
       setActiveTabId(null)
       setCart([]); setDiscount(0); setTipIdx(0); setSelectedClient(''); setCustomerName(''); setCustomerPhone(''); setCelebration('')
@@ -419,6 +434,23 @@ export function POSTerminal({
   }
 
   // ─── Success screen ───────────────────────────────────────────────────────
+  async function takePiecePhoto(f: { id: string; folio: string }, file: File) {
+    if (!success) return
+    setPhotoBusy(f.id); setPhotoMsg('')
+    try {
+      await uploadPhoto(supabase, {
+        businessId, file, stage: 'pintada', pieceId: f.id, folio: f.folio,
+        transactionId: success.transactionId, clientId: success.clientId, takenBy: getTakenBy() || shift?.opened_by,
+      })
+      setPhotoCounts((c) => ({ ...c, [f.id]: (c[f.id] ?? 0) + 1 }))
+    } catch (e) {
+      console.error(e)
+      setPhotoMsg('No se pudo subir la foto. Puedes tomarla después desde Piezas y folios.')
+    } finally {
+      setPhotoBusy(null)
+    }
+  }
+
   if (success) {
     const lines = [
       `${businessName} · Ticket ${success.receipt}`,
@@ -440,7 +472,36 @@ export function POSTerminal({
           {success.folios.length > 0 && (
             <div className="text-left bg-secondary rounded-xl p-4 text-sm space-y-1">
               <div className="font-semibold">Folios de piezas · entrega {DELIVERY_TEXT_CUSTOMER}</div>
-              {success.folios.map((f) => <div key={f.folio}>{f.folio} · {f.name}</div>)}
+              {success.folios.map((f) => (
+                <div key={f.id} className="flex items-center justify-between gap-2">
+                  <span>{f.folio} · {f.name}</span>
+                  <QuickPhotoButton onFile={(file) => takePiecePhoto(f, file)} busy={photoBusy === f.id} count={photoCounts[f.id]} />
+                </div>
+              ))}
+              <div className="text-xs text-muted-foreground">Toma la foto de cada pieza recién pintada para darle seguimiento.</div>
+              {photoMsg && <div className="text-xs text-barro">{photoMsg}</div>}
+            </div>
+          )}
+          {success.transactionId && !showServiceNote && (
+            serviceSaved
+              ? <p className="text-sm bg-secondary rounded-xl px-3 py-2">Nota de servicio guardada en el ticket.</p>
+              : (
+                <button onClick={() => setShowServiceNote(true)}
+                  className="w-full h-11 rounded-xl border border-border text-sm font-semibold flex items-center justify-center gap-2">
+                  <MessageSquareWarning className="w-4 h-4" /> Nota o foto de servicio al cliente
+                </button>
+              )
+          )}
+          {success.transactionId && showServiceNote && (
+            <div className="text-left">
+              <ServiceNoteForm
+                link={{
+                  businessId, transactionId: success.transactionId, clientId: success.clientId,
+                  receipt: success.receipt, customerName: success.customerName || null, customerPhone: success.phone || null,
+                }}
+                onCancel={() => setShowServiceNote(false)}
+                onSaved={() => { setShowServiceNote(false); setServiceSaved(true) }}
+              />
             </div>
           )}
           <div className="flex gap-2 pt-2">

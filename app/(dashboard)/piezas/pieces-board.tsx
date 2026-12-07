@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import { Search, Flame, MessageCircle } from 'lucide-react'
+import { Search, Flame, MessageCircle, Camera } from 'lucide-react'
+import { PiecePhotosPanel } from '@/components/arcilla/piece-photos-panel'
 import {
   PIECE_STATES, KILN_COST_PER_FIRING, DELIVERY_TEXT_CUSTOMER, HOLD_DAYS,
   fmtDate, todayIso, daysBetween, whatsappLink, type PieceStatus,
@@ -13,6 +14,7 @@ interface Piece {
   id: string; folio: string | null; piece_name: string; customer_name: string | null; customer_phone: string | null
   status: string; painted_at: string; due_internal: string | null; celebration_date: string | null
   ready_at: string | null; hold_until: string | null; notified_at: string | null; balance_due: number; firing_id: string | null
+  client_id: string | null; transaction_id: string | null; piece_photos?: { count: number }[]
 }
 interface Firing { id: string; fired_on: string; place: string; cost: number }
 
@@ -29,6 +31,7 @@ export function PiecesBoard({ businessId, businessName, pieces: initial, firings
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [firingDate, setFiringDate] = useState(todayIso())
   const [msg, setMsg] = useState('')
+  const [photoPiece, setPhotoPiece] = useState<Piece | null>(null)
   const today = todayIso()
 
   const filtered = useMemo(() => {
@@ -41,12 +44,24 @@ export function PiecesBoard({ businessId, businessName, pieces: initial, firings
   const holdSoon = pieces.filter((p) => p.status === 'lista' && p.hold_until && daysBetween(today, p.hold_until) <= 5).length
   const toFire = pieces.filter((p) => p.status === 'pintada').length
 
-  async function update(id: string, patch: Partial<Piece>) {
+  async function update(id: string, patch: Partial<Omit<Piece, 'piece_photos'>>) {
     const { data, error } = await supabase.from('pieces').update(patch).eq('id', id)
-      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id')
+      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id, client_id, transaction_id, piece_photos(count)')
       .single()
     if (error || !data) { setMsg('No se pudo guardar. Revisa la conexión.'); return }
     setPieces((prev) => prev.map((p) => p.id === id ? data : p))
+  }
+
+  function setPhotoCount(id: string, count: number) {
+    setPieces((prev) => prev.map((p) => p.id === id ? { ...p, piece_photos: [{ count }] } : p))
+  }
+
+  /** Advance the piece and open its photo sheet so the stage can be documented. */
+  async function advance(p: Piece) {
+    const next = NEXT[p.status]
+    if (!next) return
+    await update(p.id, { status: next })
+    setPhotoPiece({ ...p, status: next })
   }
 
   async function fireSelected() {
@@ -144,6 +159,10 @@ export function PiecesBoard({ businessId, businessName, pieces: initial, firings
                     )}
                     {p.balance_due > 0 && <div className="text-xs font-semibold">Saldo pendiente ${p.balance_due}</div>}
                     <div className="flex flex-wrap gap-2 pt-1">
+                      <button onClick={() => setPhotoPiece(p)} aria-label={`Fotos de ${p.folio}`}
+                        className="h-11 px-3 rounded-lg border border-border text-sm font-semibold flex items-center gap-1.5">
+                        <Camera className="w-4 h-4" /> Fotos{p.piece_photos?.[0]?.count ? ` (${p.piece_photos[0].count})` : ''}
+                      </button>
                       {p.status === 'lista' && (
                         <a href={whatsappLink(p.customer_phone, readyMessage(p))} target="_blank" rel="noreferrer"
                           onClick={() => update(p.id, { notified_at: new Date().toISOString() })}
@@ -152,7 +171,7 @@ export function PiecesBoard({ businessId, businessName, pieces: initial, firings
                         </a>
                       )}
                       {NEXT[p.status] && (
-                        <button onClick={() => update(p.id, { status: NEXT[p.status]! })}
+                        <button onClick={() => advance(p)}
                           className="h-11 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
                           {NEXT_LABEL[p.status]}
                         </button>
@@ -165,6 +184,15 @@ export function PiecesBoard({ businessId, businessName, pieces: initial, firings
           )
         })}
       </div>
+
+      {photoPiece && (
+        <PiecePhotosPanel
+          businessId={businessId}
+          piece={photoPiece}
+          onClose={() => setPhotoPiece(null)}
+          onCountChange={setPhotoCount}
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         Fecha interna: 15 días desde que se pinta. Al cliente se le dice {DELIVERY_TEXT_CUSTOMER}. Guarda: {HOLD_DAYS} días desde que está lista.

@@ -13,11 +13,11 @@ export default async function PiezasPage() {
 
   const [{ data: open }, { data: delivered }, { data: firings }] = await Promise.all([
     supabase.from('pieces')
-      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id')
+      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id, client_id, transaction_id, piece_photos(count)')
       .eq('business_id', business.id).neq('status', 'entregada')
       .order('painted_at').limit(500),
     supabase.from('pieces')
-      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id')
+      .select('id, folio, piece_name, customer_name, customer_phone, status, painted_at, due_internal, celebration_date, ready_at, hold_until, notified_at, balance_due, firing_id, client_id, transaction_id, piece_photos(count)')
       .eq('business_id', business.id).eq('status', 'entregada')
       .order('delivered_at', { ascending: false }).limit(30),
     supabase.from('firings').select('id, fired_on, place, cost')

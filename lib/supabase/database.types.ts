@@ -895,6 +895,144 @@ export type Database = {
         }
         Relationships: []
       }
+      service_notes: {
+        Row: {
+          id: string
+          business_id: string
+          transaction_id: string | null
+          piece_id: string | null
+          client_id: string | null
+          receipt: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          kind: string
+          body: string
+          status: string
+          resolution: string | null
+          resolved_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          transaction_id?: string | null
+          piece_id?: string | null
+          client_id?: string | null
+          receipt?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          kind?: string
+          body: string
+          status?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          transaction_id?: string | null
+          piece_id?: string | null
+          client_id?: string | null
+          receipt?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          kind?: string
+          body?: string
+          status?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_notes_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "pieces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_notes_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      piece_photos: {
+        Row: {
+          id: string
+          business_id: string
+          piece_id: string | null
+          service_note_id: string | null
+          transaction_id: string | null
+          client_id: string | null
+          folio: string | null
+          stage: string
+          storage_path: string
+          width: number | null
+          height: number | null
+          size_bytes: number | null
+          note: string | null
+          taken_by: string | null
+          taken_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          piece_id?: string | null
+          service_note_id?: string | null
+          transaction_id?: string | null
+          client_id?: string | null
+          folio?: string | null
+          stage: string
+          storage_path: string
+          width?: number | null
+          height?: number | null
+          size_bytes?: number | null
+          note?: string | null
+          taken_by?: string | null
+          taken_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          piece_id?: string | null
+          service_note_id?: string | null
+          transaction_id?: string | null
+          client_id?: string | null
+          folio?: string | null
+          stage?: string
+          storage_path?: string
+          width?: number | null
+          height?: number | null
+          size_bytes?: number | null
+          note?: string | null
+          taken_by?: string | null
+          taken_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "piece_photos_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "pieces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "piece_photos_service_note_id_fkey"
+            columns: ["service_note_id"]
+            isOneToOne: false
+            referencedRelation: "service_notes"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Views: Record<string, never>
     Functions: {
