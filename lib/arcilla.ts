@@ -47,7 +47,9 @@ export const HOLD_DAYS = 30
 /** Painting closer than this to a celebration means the piece may not arrive in time. */
 export const CELEBRATION_LIMIT_DAYS = 15
 
-export const KILN_COST_PER_FIRING = 815
+/** Costo de una quema en el horno de casa (hornada del cotizador 12-04 con desgaste). */
+export const KILN_COST_PER_FIRING = 500
+export const KILN_PLACE = 'Casa'
 export const IVA = 0.16
 /** Mercado Pago fee used by the cotizador to compute real margin (3.5% of the price). */
 export const MP_FEE = 0.035
@@ -94,6 +96,30 @@ export function whatsappLink(phone: string | null | undefined, text: string): st
   const digits = (phone ?? '').replace(/\D/g, '')
   const num = digits.length === 10 ? '52' + digits : digits
   return `https://wa.me/${num}?text=${encodeURIComponent(text)}`
+}
+
+export interface PieceSettings { delivery_days: number; delivery_days_max: number; kiln_capacity: number }
+export const DEFAULT_PIECE_SETTINGS: PieceSettings = { delivery_days: 15, delivery_days_max: 20, kiln_capacity: 40 }
+
+/** Fecha interna de entrega y el rango que se le dice al cliente. */
+export function deliveryInfo(paintedIso: string, s: PieceSettings = DEFAULT_PIECE_SETTINGS) {
+  const from = addDays(paintedIso, s.delivery_days)
+  const to = addDays(paintedIso, Math.max(s.delivery_days, s.delivery_days_max))
+  return { internal: from, customerFrom: from, customerTo: to, text: `${fmtDate(from)} al ${fmtDate(to)}` }
+}
+
+/** ORD-0042: número de orden de quema que va en la tarjeta. */
+export function fmtOrder(n: number | null | undefined): string {
+  return n ? `ORD-${String(n).padStart(4, '0')}` : 'ORD pendiente'
+}
+
+/** En qué quema de la cola va una pieza, contando desde la próxima (1 = la próxima quema). */
+export function estimatedFiring(queuePosition: number, capacity: number): number {
+  return Math.max(1, Math.ceil(queuePosition / Math.max(1, capacity)))
+}
+
+export function firingLabel(n: number): string {
+  return n === 1 ? 'la próxima quema' : `la quema ${n} de la cola`
 }
 
 export const CASH_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1]

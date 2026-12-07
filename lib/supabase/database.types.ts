@@ -53,6 +53,11 @@ export type Database = {
           created_at: string
           updated_at: string
           owner_pin_hash: string | null
+          delivery_days: number
+          delivery_days_max: number
+          kiln_capacity: number
+          late_tolerance_min: number
+          plant_milk_extra: number
         }
         Insert: {
           id?: string
@@ -97,6 +102,11 @@ export type Database = {
           created_at?: string
           updated_at?: string
           owner_pin_hash?: string | null
+          delivery_days?: number
+          delivery_days_max?: number
+          kiln_capacity?: number
+          late_tolerance_min?: number
+          plant_milk_extra?: number
         }
         Update: {
           id?: string
@@ -141,6 +151,11 @@ export type Database = {
           created_at?: string
           updated_at?: string
           owner_pin_hash?: string | null
+          delivery_days?: number
+          delivery_days_max?: number
+          kiln_capacity?: number
+          late_tolerance_min?: number
+          plant_milk_extra?: number
         }
         Relationships: {
           foreignKeyName: string
@@ -162,6 +177,7 @@ export type Database = {
           avatar_url: string | null
           is_active: boolean
           created_at: string
+          schedule: Json
         }
         Insert: {
           id?: string
@@ -174,6 +190,7 @@ export type Database = {
           avatar_url?: string | null
           is_active?: boolean
           created_at?: string
+          schedule?: Json
         }
         Update: {
           id?: string
@@ -186,6 +203,7 @@ export type Database = {
           avatar_url?: string | null
           is_active?: boolean
           created_at?: string
+          schedule?: Json
         }
         Relationships: [
           {
@@ -214,6 +232,8 @@ export type Database = {
           size_label: string | null
           cost_price: number | null
           min_qty: number | null
+          image_url: string | null
+          asks_milk: boolean
         }
         Insert: {
           id?: string
@@ -231,6 +251,8 @@ export type Database = {
           size_label?: string | null
           cost_price?: number | null
           min_qty?: number | null
+          image_url?: string | null
+          asks_milk?: boolean
         }
         Update: {
           id?: string
@@ -248,6 +270,8 @@ export type Database = {
           size_label?: string | null
           cost_price?: number | null
           min_qty?: number | null
+          image_url?: string | null
+          asks_milk?: boolean
         }
         Relationships: [
           {
@@ -844,6 +868,7 @@ export type Database = {
           notified_at: string | null
           delivered_at: string | null
           balance_due: number
+          firing_order: number | null
           notes: string | null
           created_at: string
         }
@@ -867,6 +892,7 @@ export type Database = {
           notified_at?: string | null
           delivered_at?: string | null
           balance_due?: number
+          firing_order?: number | null
           notes?: string | null
           created_at?: string
         }
@@ -890,10 +916,185 @@ export type Database = {
           notified_at?: string | null
           delivered_at?: string | null
           balance_due?: number
+          firing_order?: number | null
           notes?: string | null
           created_at?: string
         }
         Relationships: []
+      }
+      staff_punches: {
+        Row: {
+          id: string
+          business_id: string
+          employee_id: string
+          kind: string
+          punched_at: string
+          photo_path: string | null
+          note: string | null
+          edited_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          employee_id: string
+          kind: string
+          punched_at?: string
+          photo_path?: string | null
+          note?: string | null
+          edited_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          employee_id?: string
+          kind?: string
+          punched_at?: string
+          photo_path?: string | null
+          note?: string | null
+          edited_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      service_notes: {
+        Row: {
+          id: string
+          business_id: string
+          transaction_id: string | null
+          piece_id: string | null
+          client_id: string | null
+          receipt: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          kind: string
+          body: string
+          status: string
+          resolution: string | null
+          resolved_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          transaction_id?: string | null
+          piece_id?: string | null
+          client_id?: string | null
+          receipt?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          kind?: string
+          body: string
+          status?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          transaction_id?: string | null
+          piece_id?: string | null
+          client_id?: string | null
+          receipt?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
+          kind?: string
+          body?: string
+          status?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_notes_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "pieces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_notes_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      piece_photos: {
+        Row: {
+          id: string
+          business_id: string
+          piece_id: string | null
+          service_note_id: string | null
+          transaction_id: string | null
+          client_id: string | null
+          folio: string | null
+          stage: string
+          storage_path: string
+          width: number | null
+          height: number | null
+          size_bytes: number | null
+          note: string | null
+          taken_by: string | null
+          taken_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          piece_id?: string | null
+          service_note_id?: string | null
+          transaction_id?: string | null
+          client_id?: string | null
+          folio?: string | null
+          stage: string
+          storage_path: string
+          width?: number | null
+          height?: number | null
+          size_bytes?: number | null
+          note?: string | null
+          taken_by?: string | null
+          taken_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          piece_id?: string | null
+          service_note_id?: string | null
+          transaction_id?: string | null
+          client_id?: string | null
+          folio?: string | null
+          stage?: string
+          storage_path?: string
+          width?: number | null
+          height?: number | null
+          size_bytes?: number | null
+          note?: string | null
+          taken_by?: string | null
+          taken_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "piece_photos_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "pieces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "piece_photos_service_note_id_fkey"
+            columns: ["service_note_id"]
+            isOneToOne: false
+            referencedRelation: "service_notes"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
     Views: Record<string, never>
@@ -905,6 +1106,26 @@ export type Database = {
       check_owner_pin: {
         Args: { p_business_id: string; p_pin: string }
         Returns: boolean
+      }
+      piece_queue_position: {
+        Args: { p_piece_id: string }
+        Returns: number
+      }
+      staff_punch_lookup: {
+        Args: { p_business_id: string; p_pin: string; p_tz?: string }
+        Returns: { employee_id: string; name: string; last_kind: string | null; last_at: string | null; next_kinds: string[] }[]
+      }
+      staff_punch: {
+        Args: { p_business_id: string; p_pin: string; p_kind: string; p_tz?: string }
+        Returns: { punch_id: string; employee_id: string; name: string; kind: string; punched_at: string }[]
+      }
+      set_employee_pin: {
+        Args: { p_employee_id: string; p_pin: string }
+        Returns: undefined
+      }
+      employees_with_pin: {
+        Args: { p_business_id: string }
+        Returns: string[]
       }
       has_owner_pin: {
         Args: { p_business_id: string }
