@@ -29,9 +29,11 @@ interface ServiceNote {
 const dateTime = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Ficha de fotos de una pieza: tomar o subir foto por etapa, historial y notas de servicio. */
-export function PiecePhotosPanel({ businessId, piece, onClose, onCountChange }: {
+export function PiecePhotosPanel({ businessId, piece, labelLines, onClose, onCountChange }: {
   businessId: string
   piece: PanelPiece
+  /** Folio, cliente, fechas: drawn under each new photo. */
+  labelLines?: string[]
   onClose: () => void
   onCountChange?: (pieceId: string, count: number) => void
 }) {
@@ -77,6 +79,7 @@ export function PiecePhotosPanel({ businessId, piece, onClose, onCountChange }: 
       const p = await uploadPhoto(supabase, {
         businessId, file, stage, pieceId: piece.id, folio: piece.folio,
         clientId: piece.client_id, transactionId: piece.transaction_id, note, takenBy: who,
+        label: labelLines,
       })
       const signed = await signedUrls(supabase, [p.storage_path])
       setUrls((u) => ({ ...u, ...signed }))
@@ -144,6 +147,7 @@ export function PiecePhotosPanel({ businessId, piece, onClose, onCountChange }: 
             </label>
           </div>
           <PhotoCapture onFile={onFile} busy={busy} compact />
+          {labelLines && <p className="text-xs text-muted-foreground">La foto se guarda con estos datos abajo: {labelLines.join(' · ')}</p>}
           {msg && <p className="text-sm bg-secondary rounded-xl px-3 py-2">{msg}</p>}
         </section>
 

@@ -75,6 +75,7 @@ export default async function POSPage(props: { searchParams: Promise<SearchParam
         openTabs={tabs ?? []}
         shift={shift ?? null}
         initialAddId={searchParams.add}
+        pieceSettings={{ delivery_days: business.delivery_days ?? 15, delivery_days_max: business.delivery_days_max ?? 20, kiln_capacity: business.kiln_capacity ?? 40 }}
       />
     </>
   )

@@ -10,11 +10,12 @@ type PieceInsert = Database['public']['Tables']['pieces']['Insert']
 import { formatCurrency } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
-  Plus, Minus, Trash2, CheckCircle2, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
+  Plus, Minus, Trash2, CheckCircle2, Printer, WifiOff, RefreshCw, CloudOff, Search, X, AlertTriangle, MessageCircle, MessageSquareWarning,
 } from 'lucide-react'
 import { QuickPhotoButton } from '@/components/arcilla/photo-capture'
 import { ServiceNoteForm } from '@/components/arcilla/service-note-form'
-import { uploadPhoto, getTakenBy } from '@/lib/photos'
+import { uploadPhoto, getTakenBy, pieceLabelLines } from '@/lib/photos'
+import { printPieceCards } from '@/lib/print-card'
 import {
   cacheData, getCachedData, queueTransaction, getPendingTransactions, markTransactionSynced, getPendingCount,
   type CachedService, type CachedEmployee, type CachedClient,
@@ -22,6 +23,7 @@ import {
 import {
   KIND_TABS, PAY_METHODS, TIP_OPTIONS, DELIVERY_TEXT_CUSTOMER, CELEBRATION_LIMIT_DAYS,
   makesFolio, payLabel, daysBetween, todayIso, whatsappLink,
+  deliveryInfo, estimatedFiring, firingLabel, DEFAULT_PIECE_SETTINGS, type PieceSettings,
   type ProductKind, type PayMethod, type Payment,
 } from '@/lib/arcilla'
 
@@ -45,6 +47,11 @@ interface POSTerminalProps {
   openTabs: OpenTab[]
   shift: Shift | null
   initialAddId?: string
+  pieceSettings?: PieceSettings
+}
+
+interface SoldPiece {
+  id: string; folio: string; name: string; order: number | null; painted: string; queuePos: number
 }
 
 const kindOf = (s: Service): ProductKind => (s.kind ?? 'barra') as ProductKind
@@ -52,6 +59,7 @@ const kindOf = (s: Service): ProductKind => (s.kind ?? 'barra') as ProductKind
 export function POSTerminal({
   businessId, businessName, currency, services: initialServices, employees: initialEmployees,
   clients: initialClients, openTabs: initialTabs, shift, initialAddId,
+  pieceSettings = DEFAULT_PIECE_SETTINGS,
 }: POSTerminalProps) {
   const supabase = createClient()
   const router = useRouter()
@@ -95,7 +103,7 @@ export function POSTerminal({
 
   // ─── Result ───────────────────────────────────────────────────────────────
   const [success, setSuccess] = useState<null | {
-    receipt: string; total: number; change: number; folios: { id: string; folio: string; name: string }[]; offline: boolean; phone: string
+    receipt: string; total: number; change: number; folios: SoldPiece[]; offline: boolean; phone: string
     transactionId: string | null; clientId: string | null; customerName: string
   }>(null)
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({})
@@ -374,7 +382,7 @@ export function POSTerminal({
 
     try {
       let receipt = ''
-      let folios: { id: string; folio: string; name: string }[] = []
+      let folios: SoldPiece[] = []
       let transactionId: string | null = null
       if (!isOnline) {
         const queued = await queueTransaction({
@@ -406,9 +414,21 @@ export function POSTerminal({
         if (pieceRows.length) {
           const { data: created, error: pErr } = await supabase.from('pieces')
             .insert(pieceRows.map((p) => ({ ...p, transaction_id: data.id })))
-            .select('id, folio, piece_name')
+            .select('id, folio, piece_name, firing_order, painted_at')
           if (pErr) throw pErr
-          folios = (created ?? []).map((p) => ({ id: p.id, folio: p.folio ?? '', name: p.piece_name }))
+          const rows = [...(created ?? [])].sort((a, b) => (a.firing_order ?? 0) - (b.firing_order ?? 0))
+          // Place in the kiln queue: painted pieces waiting before the first new one
+          const firstOrder = rows[0]?.firing_order ?? null
+          let ahead = 0
+          if (firstOrder !== null) {
+            const { count } = await supabase.from('pieces').select('id', { count: 'exact', head: true })
+              .eq('business_id', businessId).eq('status', 'pintada').lt('firing_order', firstOrder)
+            ahead = count ?? 0
+          }
+          folios = rows.map((p, i) => ({
+            id: p.id, folio: p.folio ?? '', name: p.piece_name, order: p.firing_order,
+            painted: p.painted_at, queuePos: ahead + i + 1,
+          }))
         }
         if (activeTabId) {
           await supabase.from('open_tabs').delete().eq('id', activeTabId)
@@ -434,12 +454,22 @@ export function POSTerminal({
   }
 
   // ─── Success screen ───────────────────────────────────────────────────────
-  async function takePiecePhoto(f: { id: string; folio: string }, file: File) {
+  function pieceFacts(f: SoldPiece) {
+    const delivery = deliveryInfo(f.painted, pieceSettings)
+    const firing = estimatedFiring(f.queuePos, pieceSettings.kiln_capacity)
+    const firingText = `${firingLabel(firing)} (lugar ${f.queuePos} en la cola)`
+    const label = pieceLabelLines(
+      { folio: f.folio, firing_order: f.order, piece_name: f.name, customer_name: success?.customerName ?? null, painted_at: f.painted },
+      delivery.text, firingText)
+    return { delivery, firingText, label }
+  }
+
+  async function takePiecePhoto(f: SoldPiece, file: File) {
     if (!success) return
     setPhotoBusy(f.id); setPhotoMsg('')
     try {
       await uploadPhoto(supabase, {
-        businessId, file, stage: 'pintada', pieceId: f.id, folio: f.folio,
+        businessId, file, stage: 'pintada', pieceId: f.id, folio: f.folio, label: pieceFacts(f).label,
         transactionId: success.transactionId, clientId: success.clientId, takenBy: getTakenBy() || shift?.opened_by,
       })
       setPhotoCounts((c) => ({ ...c, [f.id]: (c[f.id] ?? 0) + 1 }))
@@ -455,7 +485,7 @@ export function POSTerminal({
     const lines = [
       `${businessName} · Ticket ${success.receipt}`,
       `Total: ${money(success.total)}`,
-      ...(success.folios.length ? ['', 'Tus piezas:', ...success.folios.map((f) => `• ${f.folio} · ${f.name}`), `Entrega: ${DELIVERY_TEXT_CUSTOMER}. Te avisamos cuando estén listas.`] : []),
+      ...(success.folios.length ? ['', 'Tus piezas:', ...success.folios.map((f) => `• ${f.folio} · ${f.name} · lista del ${deliveryInfo(f.painted, pieceSettings).text}`), 'Te avisamos cuando estén listas.'] : []),
       '', '¡Gracias por pintar con nosotros!',
     ]
     return (
@@ -470,15 +500,29 @@ export function POSTerminal({
           <p className="text-3xl font-bold">{money(success.total)}</p>
           {success.change > 0 && <p className="text-lg">Cambio: <strong>{money(success.change)}</strong></p>}
           {success.folios.length > 0 && (
-            <div className="text-left bg-secondary rounded-xl p-4 text-sm space-y-1">
-              <div className="font-semibold">Folios de piezas · entrega {DELIVERY_TEXT_CUSTOMER}</div>
-              {success.folios.map((f) => (
-                <div key={f.id} className="flex items-center justify-between gap-2">
-                  <span>{f.folio} · {f.name}</span>
-                  <QuickPhotoButton onFile={(file) => takePiecePhoto(f, file)} busy={photoBusy === f.id} count={photoCounts[f.id]} />
-                </div>
-              ))}
-              <div className="text-xs text-muted-foreground">Toma la foto de cada pieza recién pintada para darle seguimiento.</div>
+            <div className="text-left bg-secondary rounded-xl p-4 text-sm space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold">Piezas pintadas</div>
+                <button onClick={() => printPieceCards(success.folios.map((f) => { const l = pieceFacts(f).label; return { title: l[0], lines: l.slice(1) } }))}
+                  className="h-11 px-3 rounded-lg border border-primary text-primary text-sm font-semibold flex items-center gap-1.5">
+                  <Printer className="w-4 h-4" /> Imprimir tarjetas
+                </button>
+              </div>
+              {success.folios.map((f) => {
+                const facts = pieceFacts(f)
+                return (
+                  <div key={f.id} className="bg-card rounded-lg p-3 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-primary">{facts.label[0]}</div>
+                      <div>{f.name}</div>
+                      <div className="text-xs">Entrega: <strong>{facts.delivery.text}</strong></div>
+                      <div className="text-xs">Quema: <strong>{facts.firingText}</strong></div>
+                    </div>
+                    <QuickPhotoButton onFile={(file) => takePiecePhoto(f, file)} busy={photoBusy === f.id} count={photoCounts[f.id]} />
+                  </div>
+                )
+              })}
+              <div className="text-xs text-muted-foreground">Pon la tarjeta junto a la pieza y tómale foto: la foto se guarda con folio, cliente, fecha, entrega y quema escritos abajo.</div>
               {photoMsg && <div className="text-xs text-barro">{photoMsg}</div>}
             </div>
           )}

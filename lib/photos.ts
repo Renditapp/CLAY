@@ -93,11 +93,25 @@ async function loadBitmap(file: Blob): Promise<{ source: CanvasImageSource; widt
   }
 }
 
-/** Resize and re-encode as JPEG in the browser. Drops EXIF (location) on the way. */
-export async function compressImage(file: Blob): Promise<{ blob: Blob; width: number; height: number }> {
+/** Height of the label band added under the photo for a number of lines. */
+export function labelBandHeight(width: number, lines: number): { font: number; lineH: number; pad: number; height: number } {
+  const font = Math.max(16, Math.round(width / 30))
+  const lineH = Math.round(font * 1.35)
+  const pad = Math.round(font * 0.8)
+  return { font, lineH, pad, height: lines > 0 ? pad * 2 + lineH * lines : 0 }
+}
+
+/**
+ * Resize and re-encode as JPEG in the browser. Drops EXIF (location) on the way.
+ * With `label`, adds a band under the photo with those lines (first line in bold),
+ * so the piece and its data travel together in one image.
+ */
+export async function compressImage(file: Blob, label: string[] = []): Promise<{ blob: Blob; width: number; height: number }> {
   const img = await loadBitmap(file)
   try {
-    const { width, height } = fitWithin(img.width, img.height)
+    const { width, height: photoH } = fitWithin(img.width, img.height)
+    const band = labelBandHeight(width, label.length)
+    const height = photoH + band.height
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
@@ -105,7 +119,17 @@ export async function compressImage(file: Blob): Promise<{ blob: Blob; width: nu
     if (!ctx) throw new Error('canvas')
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
-    ctx.drawImage(img.source, 0, 0, width, height)
+    ctx.drawImage(img.source, 0, 0, width, photoH)
+    if (label.length) {
+      ctx.fillStyle = '#2C4C5E'
+      ctx.fillRect(0, photoH, width, band.height)
+      ctx.fillStyle = '#EFE7D8'
+      ctx.textBaseline = 'top'
+      label.forEach((line, i) => {
+        ctx.font = `${i === 0 ? 'bold ' : ''}${band.font}px Inter, Arial, sans-serif`
+        ctx.fillText(line, band.pad, photoH + band.pad + i * band.lineH, width - band.pad * 2)
+      })
+    }
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', PHOTO_QUALITY))
     if (!blob) throw new Error('toBlob')
     return { blob, width, height }
@@ -125,11 +149,13 @@ export interface UploadPhotoInput {
   folio?: string | null
   note?: string | null
   takenBy?: string | null
+  /** Lines printed under the photo (folio, cliente, fechas). */
+  label?: string[]
 }
 
 /** Compress, upload to Storage and register the photo row. Cleans up the file if the row fails. */
 export async function uploadPhoto(supabase: SupabaseClient, input: UploadPhotoInput): Promise<PiecePhoto> {
-  const { blob, width, height } = await compressImage(input.file)
+  const { blob, width, height } = await compressImage(input.file, input.label)
   const id = crypto.randomUUID()
   const path = photoPath(input.businessId, id)
   const { error: upErr } = await supabase.storage.from(PHOTO_BUCKET)
@@ -173,4 +199,17 @@ export async function signedUrls(supabase: SupabaseClient, paths: string[]): Pro
   const out: Record<string, string> = {}
   for (const d of data) if (d.path && d.signedUrl) out[d.path] = d.signedUrl
   return out
+}
+
+/** Lines of the piece label: printed on the card and drawn under the photo. */
+export function pieceLabelLines(p: {
+  folio: string | null; firing_order: number | null; piece_name: string; customer_name: string | null; painted_at: string
+}, delivery: string, firing: string): string[] {
+  const painted = new Date(p.painted_at + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+  return [
+    `${p.firing_order ? 'ORD-' + String(p.firing_order).padStart(4, '0') : 'ORD'} · ${p.folio ?? ''}`,
+    `${p.piece_name} · ${p.customer_name || 'Sin nombre'}`,
+    `Pintada ${painted} · Entrega ${delivery}`,
+    `Quema: ${firing}`,
+  ]
 }

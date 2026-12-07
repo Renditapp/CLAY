@@ -53,6 +53,9 @@ export type Database = {
           created_at: string
           updated_at: string
           owner_pin_hash: string | null
+          delivery_days: number
+          delivery_days_max: number
+          kiln_capacity: number
         }
         Insert: {
           id?: string
@@ -97,6 +100,9 @@ export type Database = {
           created_at?: string
           updated_at?: string
           owner_pin_hash?: string | null
+          delivery_days?: number
+          delivery_days_max?: number
+          kiln_capacity?: number
         }
         Update: {
           id?: string
@@ -141,6 +147,9 @@ export type Database = {
           created_at?: string
           updated_at?: string
           owner_pin_hash?: string | null
+          delivery_days?: number
+          delivery_days_max?: number
+          kiln_capacity?: number
         }
         Relationships: {
           foreignKeyName: string
@@ -844,6 +853,7 @@ export type Database = {
           notified_at: string | null
           delivered_at: string | null
           balance_due: number
+          firing_order: number | null
           notes: string | null
           created_at: string
         }
@@ -867,6 +877,7 @@ export type Database = {
           notified_at?: string | null
           delivered_at?: string | null
           balance_due?: number
+          firing_order?: number | null
           notes?: string | null
           created_at?: string
         }
@@ -890,6 +901,7 @@ export type Database = {
           notified_at?: string | null
           delivered_at?: string | null
           balance_due?: number
+          firing_order?: number | null
           notes?: string | null
           created_at?: string
         }
@@ -1043,6 +1055,10 @@ export type Database = {
       check_owner_pin: {
         Args: { p_business_id: string; p_pin: string }
         Returns: boolean
+      }
+      piece_queue_position: {
+        Args: { p_piece_id: string }
+        Returns: number
       }
       has_owner_pin: {
         Args: { p_business_id: string }
