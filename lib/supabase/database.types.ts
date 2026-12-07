@@ -56,6 +56,7 @@ export type Database = {
           delivery_days: number
           delivery_days_max: number
           kiln_capacity: number
+          late_tolerance_min: number
         }
         Insert: {
           id?: string
@@ -103,6 +104,7 @@ export type Database = {
           delivery_days?: number
           delivery_days_max?: number
           kiln_capacity?: number
+          late_tolerance_min?: number
         }
         Update: {
           id?: string
@@ -150,6 +152,7 @@ export type Database = {
           delivery_days?: number
           delivery_days_max?: number
           kiln_capacity?: number
+          late_tolerance_min?: number
         }
         Relationships: {
           foreignKeyName: string
@@ -171,6 +174,7 @@ export type Database = {
           avatar_url: string | null
           is_active: boolean
           created_at: string
+          schedule: Json
         }
         Insert: {
           id?: string
@@ -183,6 +187,7 @@ export type Database = {
           avatar_url?: string | null
           is_active?: boolean
           created_at?: string
+          schedule?: Json
         }
         Update: {
           id?: string
@@ -195,6 +200,7 @@ export type Database = {
           avatar_url?: string | null
           is_active?: boolean
           created_at?: string
+          schedule?: Json
         }
         Relationships: [
           {
@@ -907,6 +913,42 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_punches: {
+        Row: {
+          id: string
+          business_id: string
+          employee_id: string
+          kind: string
+          punched_at: string
+          photo_path: string | null
+          note: string | null
+          edited_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          employee_id: string
+          kind: string
+          punched_at?: string
+          photo_path?: string | null
+          note?: string | null
+          edited_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          business_id?: string
+          employee_id?: string
+          kind?: string
+          punched_at?: string
+          photo_path?: string | null
+          note?: string | null
+          edited_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       service_notes: {
         Row: {
           id: string
@@ -1059,6 +1101,22 @@ export type Database = {
       piece_queue_position: {
         Args: { p_piece_id: string }
         Returns: number
+      }
+      staff_punch_lookup: {
+        Args: { p_business_id: string; p_pin: string; p_tz?: string }
+        Returns: { employee_id: string; name: string; last_kind: string | null; last_at: string | null; next_kinds: string[] }[]
+      }
+      staff_punch: {
+        Args: { p_business_id: string; p_pin: string; p_kind: string; p_tz?: string }
+        Returns: { punch_id: string; employee_id: string; name: string; kind: string; punched_at: string }[]
+      }
+      set_employee_pin: {
+        Args: { p_employee_id: string; p_pin: string }
+        Returns: undefined
+      }
+      employees_with_pin: {
+        Args: { p_business_id: string }
+        Returns: string[]
       }
       has_owner_pin: {
         Args: { p_business_id: string }

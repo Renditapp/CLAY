@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, ShoppingCart, Users, Package, CalendarDays, Settings, LogOut, Menu, X, Palette, Calculator, Receipt, MessageSquareWarning } from 'lucide-react'
+import { LayoutDashboard, ShoppingCart, Users, Package, CalendarDays, Settings, LogOut, Menu, X, Palette, Calculator, Receipt, MessageSquareWarning, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -28,6 +28,7 @@ export function Sidebar({ businessName }: SidebarProps) {
     { href: '/servicio', label: 'Servicio al cliente', icon: MessageSquareWarning },
     { href: '/cotizador', label: 'Cotizador', icon: Calculator },
     { href: '/corte', label: 'Corte de caja', icon: Receipt },
+    { href: '/personal', label: 'Personal · checador', icon: Clock },
     { href: '/crm', label: t('clients'), icon: Users },
     { href: '/inventory', label: t('inventory'), icon: Package },
     { href: '/booking', label: t('booking'), icon: CalendarDays },

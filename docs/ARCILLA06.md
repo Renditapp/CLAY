@@ -13,6 +13,7 @@ Adaptación de [Pronto](https://github.com/SGrappelli/pronto) (licencia MIT) par
 | **Foto al terminar de pintar** | Al cobrar, cada pieza muestra su número de orden de quema (ORD-0042), la entrega (15 días internos; al cliente se le dice del día 15 al 20) y en qué quema de la cola va. **Imprimir tarjetas** saca la tarjeta en la impresora de tickets para ponerla junto a la pieza. La foto se guarda con esos datos escritos en una franja abajo de la imagen. Días y piezas por quema se cambian en Piezas y folios → *Entrega y quema*. |
 | **Cola de quema** | La columna Pintada va en orden de quema. *Elegir las siguientes N* marca las que caben en la próxima quema para meterlas al horno. |
 | **Servicio al cliente** (`/servicio`) | Queja, comentario o felicitación ligada al ticket (desde la venta cobrada) o a la pieza, con foto opcional. Lista de abiertas y resueltas, con cómo se resolvió y botón de WhatsApp. |
+| **Personal · checador** (`/personal`) | Cada persona checa con su PIN en la tableta: entrada, salir a descanso, regreso y salida (el sistema solo ofrece lo que toca). Foto opcional al checar. Con el PIN de la dueña: reporte semanal por persona con horas trabajadas contra su horario, descansos, retardos (tolerancia ajustable, 10 min), faltas y días sin salida; fotos de cada checada; exportar a Excel (CSV); alta de personal, horario por día y PIN de cada quien. |
 | **Corte de caja** (`/corte`) | Apertura con fondo, entradas y salidas, ventas por forma de pago, barra y cerámica, propinas y comisión estimada. Conteo por billete, esperado contra contado, diferencia con nota obligatoria e impresión del corte Z. |
 
 ## Cómo ponerlo a funcionar
@@ -38,6 +39,7 @@ Usa la API de Órdenes (`POST /v1/orders`, tipo `point`) y Checkout Pro para los
 
 ## Límites conocidos de este MVP
 
+- El reporte del checador se protege con el PIN de la dueña en pantalla, como el cotizador. Los PIN del personal se guardan cifrados en una tabla a la que la app no tiene acceso directo.
 - Las fotos necesitan internet. Sin conexión, la venta se guarda pero la foto se toma después desde Piezas y folios.
 - Espacio: cada foto pesa unos 200 a 400 KB. El plan gratis de Supabase trae 1 GB de Storage, unas 3,000 fotos.
 

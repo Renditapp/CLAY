@@ -153,6 +153,15 @@ export interface UploadPhotoInput {
   label?: string[]
 }
 
+/** Compress and upload any photo (e.g. a staff punch) to <business>/<folder>/<AAAA-MM>/<uuid>.jpg. Returns its path. */
+export async function uploadLooseImage(supabase: SupabaseClient, businessId: string, folder: string, file: Blob, label: string[] = []): Promise<string> {
+  const { blob } = await compressImage(file, label)
+  const path = photoPath(`${businessId}/${folder}`, crypto.randomUUID())
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw error
+  return path
+}
+
 /** Compress, upload to Storage and register the photo row. Cleans up the file if the row fails. */
 export async function uploadPhoto(supabase: SupabaseClient, input: UploadPhotoInput): Promise<PiecePhoto> {
   const { blob, width, height } = await compressImage(input.file, input.label)
