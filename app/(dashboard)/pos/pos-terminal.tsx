@@ -23,7 +23,7 @@ import {
 } from '@/lib/offline-db'
 import {
   KIND_TABS, PAY_METHODS, TIP_OPTIONS, DELIVERY_TEXT_CUSTOMER, CELEBRATION_LIMIT_DAYS,
-  makesFolio, payLabel, daysBetween, todayIso, whatsappLink,
+  makesFolio, isNoKiln, miniClayBar, miniClayPieces, MINI_CLAY_BADGE, MINI_CLAY_LEGEND, payLabel, daysBetween, todayIso, whatsappLink,
   deliveryInfo, estimatedFiring, firingLabel, DEFAULT_PIECE_SETTINGS, type PieceSettings,
   type ProductKind, type PayMethod, type Payment,
 } from '@/lib/arcilla'
@@ -111,6 +111,8 @@ export function POSTerminal({
     receipt: string; total: number; change: number; folios: SoldPiece[]; offline: boolean; phone: string
     transactionId: string | null; clientId: string | null; customerName: string
     lines: { name: string; qty: number; price: number; milk?: Milk | null }[]; discount: number; tip: number; payLabel: string; at: string
+    /** Mini Clay: piezas que se llevan hoy (no van al horno). */
+    mini: { name: string; pieces: number }[]
   }>(null)
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({})
   const [photoBusy, setPhotoBusy] = useState<string | null>(null)
@@ -202,21 +204,25 @@ export function POSTerminal({
     setCart((prev) => {
       const existing = prev.find((i) => i.key === key)
       if (existing) return prev.map((i) => i.key === key ? { ...i, qty: i.qty + 1 } : i)
-      const startQty = kindOf(service) === 'paquete' && service.min_qty ? service.min_qty : 1
+      const startQty = (kindOf(service) === 'paquete' || kindOf(service) === 'miniclay') && service.min_qty ? service.min_qty : 1
       return [...prev, { key, service, qty: startQty, milk: milk ?? null, sent: 0 }]
     })
   }
   const updateQty = (key: string, delta: number) =>
     setCart((prev) => prev.map((i) => i.key === key ? { ...i, qty: i.qty + delta, sent: Math.min(i.sent ?? 0, i.qty + delta) } : i).filter((i) => i.qty > 0))
 
-  /** Bar items not yet sent to the bar printer. */
-  const pendingComanda = cart.filter((i) => kindOf(i.service) === 'barra' && (i.sent ?? 0) < i.qty)
+  /** Bar items (and the drinks of Mini Clay packages) not yet sent to the bar printer. */
+  const goesToBar = (s: Service) => kindOf(s) === 'barra' || kindOf(s) === 'miniclay'
+  const pendingComanda = cart.filter((i) => goesToBar(i.service) && (i.sent ?? 0) < i.qty)
   function sendComanda() {
     if (pendingComanda.length === 0) return
     const who = tabs.find((t) => t.id === activeTabId)?.label
       ?? activeClients.find((c) => c.id === selectedClient)?.name ?? customerName.trim()
-    printComanda(pendingComanda.map((i) => ({ name: i.service.name, qty: i.qty - (i.sent ?? 0), milk: i.milk })), who)
-    setCart((prev) => prev.map((i) => kindOf(i.service) === 'barra' ? { ...i, sent: i.qty } : i))
+    printComanda(pendingComanda.map((i) => ({
+      name: i.service.name, qty: i.qty - (i.sent ?? 0), milk: i.milk,
+      note: kindOf(i.service) === 'miniclay' ? miniClayBar(i.service.category) : null,
+    })), who)
+    setCart((prev) => prev.map((i) => goesToBar(i.service) ? { ...i, sent: i.qty } : i))
   }
 
   const barraTotal = cart.filter((i) => kindOf(i.service) === 'barra').reduce((s, i) => s + unitPrice(i) * i.qty, 0)
@@ -228,7 +234,7 @@ export function POSTerminal({
   const paid = payments.reduce((s, p) => s + p.amount, 0)
   const remaining = Math.max(0, Math.round((total - paid) * 100) / 100)
   const folioCount = cart.filter((i) => makesFolio(kindOf(i.service))).reduce((s, i) => s + i.qty, 0)
-  const lowPackages = cart.filter((i) => kindOf(i.service) === 'paquete' && i.service.min_qty && i.qty < i.service.min_qty)
+  const lowPackages = cart.filter((i) => (kindOf(i.service) === 'paquete' || kindOf(i.service) === 'miniclay') && i.service.min_qty && i.qty < i.service.min_qty)
   const celebrationDays = celebration ? daysBetween(todayIso(), celebration) : null
   const lateForCelebration = celebrationDays !== null && celebrationDays < CELEBRATION_LIMIT_DAYS
 
@@ -466,6 +472,7 @@ export function POSTerminal({
         transactionId, clientId: selectedClient || null, customerName: name,
         lines: cart.map((i) => ({ name: i.service.name, qty: i.qty, price: unitPrice(i), milk: i.milk })),
         discount, tip, payLabel: payments.map((p) => `${payLabel(p.method)} ${money(p.amount)}`).join(' + '), at: new Date().toISOString(),
+        mini: cart.filter((i) => isNoKiln(kindOf(i.service))).map((i) => ({ name: i.service.name, pieces: i.qty * miniClayPieces(i.service.category) })),
       })
       setPhotoCounts({}); setPhotoMsg(''); setShowServiceNote(false); setServiceSaved(false)
       skipSave.current = true
@@ -513,8 +520,13 @@ export function POSTerminal({
       `${businessName} · Ticket ${success.receipt}`,
       `Total: ${money(success.total)}`,
       ...(success.folios.length ? ['', 'Tus piezas:', ...success.folios.map((f) => `• ${f.folio} · ${f.name} · lista del ${deliveryInfo(f.painted, pieceSettings).text}`), 'Te avisamos cuando estén listas.'] : []),
+      ...(success.mini.length ? ['', 'MINI CLAY (te la llevas hoy):', ...success.mini.map((m) => `• ${m.pieces} × ${m.name}`), MINI_CLAY_LEGEND] : []),
       '', '¡Gracias por pintar con nosotros!',
     ]
+    const miniStickers = success.mini.flatMap((m) => Array.from({ length: m.pieces }, () => ({
+      title: 'MINI CLAY · NO HORNEAR',
+      lines: [m.name, success.customerName || 'Sin nombre', 'Acrílico · se entrega hoy', new Date(success.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })],
+    })))
     return (
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-card border border-border rounded-2xl p-8 text-center space-y-3">
@@ -526,6 +538,17 @@ export function POSTerminal({
           )}
           <p className="text-3xl font-bold">{money(success.total)}</p>
           {success.change > 0 && <p className="text-lg">Cambio: <strong>{money(success.change)}</strong></p>}
+          {miniStickers.length > 0 && (
+            <div className="text-left rounded-xl p-4 text-sm space-y-2 border-2 border-barro">
+              <div className="font-semibold text-barro">MINI CLAY · NO HORNEAR</div>
+              <p>{miniStickers.length} pieza(s) con acrílico: se secan, el staff pone barniz y se van hoy en su bolsita. No llevan folio ni orden de quema.</p>
+              <p className="text-xs text-muted-foreground">Pon el sticker &quot;MINI CLAY · no hornear&quot; debajo de cada pieza desde que se entrega para pintar.</p>
+              <button onClick={() => printPieceCards(miniStickers)}
+                className="w-full h-11 rounded-xl border border-barro text-barro font-semibold flex items-center justify-center gap-2">
+                <Printer className="w-4 h-4" /> Imprimir stickers NO HORNEAR ({miniStickers.length})
+              </button>
+            </div>
+          )}
           {success.folios.length > 0 && (
             <div className="text-left bg-secondary rounded-xl p-4 text-sm space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -590,6 +613,7 @@ export function POSTerminal({
               business: businessName, receipt: success.receipt, at: new Date(success.at), customer: success.customerName,
               lines: success.lines, discount: success.discount, tip: success.tip, total: success.total, payments: success.payLabel,
               pieces: success.folios.map((f) => ({ folio: f.folio, name: f.name, delivery: deliveryInfo(f.painted, pieceSettings).text })),
+              miniClayLegend: success.mini.length ? MINI_CLAY_LEGEND : null,
               money,
             })}
             className="w-full h-12 rounded-xl border border-border font-semibold flex items-center justify-center gap-2">
@@ -685,6 +709,12 @@ export function POSTerminal({
               Cada pieza incluye pintura, esmaltes y horneado. Al cobrar se crea su folio. Al cliente: entrega de {DELIVERY_TEXT_CUSTOMER}.
             </p>
           )}
+          {kindTab === 'miniclay' && !search && (
+            <p className="text-sm bg-secondary border-2 border-barro rounded-xl px-4 py-2">
+              <strong className="text-barro">MINI CLAY · NO HORNEAR.</strong> Niños de 3 a 8 años, pintura acrílica, se entrega hoy.
+              No crea folio, ni orden de quema, ni aviso de pieza lista. Todos incluyen jugo; la bebida del paquete sale en la comanda de barra.
+            </p>
+          )}
 
           {groups.map(([cat, list]) => (
             <section key={cat}>
@@ -696,6 +726,9 @@ export function POSTerminal({
                     {s.image_url && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={s.image_url} alt="" loading="lazy" className="w-full aspect-square object-cover rounded-xl mb-2 bg-white" />
+                    )}
+                    {isNoKiln(kindOf(s)) && (
+                      <span className="self-start mb-1 rounded-full bg-barro text-white text-[11px] font-bold px-2 py-0.5">{MINI_CLAY_BADGE}</span>
                     )}
                     <span className="text-[15px] font-semibold leading-snug">{s.name}</span>
                     <span className="flex items-baseline justify-between gap-2 mt-2">
@@ -732,8 +765,8 @@ export function POSTerminal({
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{item.service.name}</div>
                     <div className={`text-xs ${cer ? 'text-barro' : 'text-muted-foreground'}`}>
-                      {money(unitPrice(item))} · {cer ? (makesFolio(kindOf(item.service)) ? 'Cerámica · crea folio' : 'Cerámica') : item.milk ? `${milkLabel(item.milk)}${item.milk === 'vegetal' ? ` (+${money(plantMilkExtra)})` : ''}` : 'Barra'}
-                      {!cer && (item.sent ?? 0) >= item.qty && ' · en barra'}
+                      {money(unitPrice(item))} · {isNoKiln(kindOf(item.service)) ? <strong>Mini Clay · {MINI_CLAY_BADGE}</strong> : cer ? (makesFolio(kindOf(item.service)) ? 'Cerámica · crea folio' : 'Cerámica') : item.milk ? `${milkLabel(item.milk)}${item.milk === 'vegetal' ? ` (+${money(plantMilkExtra)})` : ''}` : 'Barra'}
+                      {(!cer || isNoKiln(kindOf(item.service))) && (item.sent ?? 0) >= item.qty && ' · en barra'}
                     </div>
                   </div>
                   <button onClick={() => updateQty(item.key, -1)} aria-label="Quitar uno" className="w-11 h-11 rounded-xl border border-border bg-background flex items-center justify-center"><Minus className="w-4 h-4" /></button>
@@ -745,7 +778,7 @@ export function POSTerminal({
             })}
 
             {lowPackages.map((i) => (
-              <p key={i.service.id} className="text-xs text-barro">{i.service.name}: el mínimo es {i.service.min_qty} personas.</p>
+              <p key={i.service.id} className="text-xs text-barro">{i.service.name}: el mínimo es {i.service.min_qty} {kindOf(i.service) === 'miniclay' ? 'niños' : 'personas'}.</p>
             ))}
 
             <div className="space-y-2 pt-1">

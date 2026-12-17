@@ -39,13 +39,13 @@ function printHtml(body: string, title: string) {
   }, 150)
 }
 
-export interface ComandaLine { name: string; qty: number; milk?: Milk | null }
+export interface ComandaLine { name: string; qty: number; milk?: Milk | null; note?: string | null }
 
 /** Comanda para barra: solo bebidas y alimentos, sin precios, con la leche bien visible. */
 export function printComanda(lines: ComandaLine[], who: string, now = new Date()) {
   const time = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
   printHtml(`<h1>COMANDA BARRA</h1><p>${esc(time)} · ${esc(who || 'Sin nombre')}</p><hr>` +
-    lines.map((l) => `<div class="big">${l.qty} × ${esc(l.name)}</div>${l.milk ? `<div class="mod">→ ${esc(milkLabel(l.milk).toUpperCase())}</div>` : ''}`).join(''),
+    lines.map((l) => `<div class="big">${l.qty} × ${esc(l.name)}</div>${l.milk ? `<div class="mod">→ ${esc(milkLabel(l.milk).toUpperCase())}</div>` : ''}${l.note ? `<div class="mod">→ ${esc(l.note.toUpperCase())}</div>` : ''}`).join(''),
   'Comanda')
 }
 
@@ -54,6 +54,8 @@ export interface TicketData {
   lines: { name: string; qty: number; price: number; milk?: Milk | null }[]
   discount?: number; tip?: number; total: number; payments: string
   pieces?: { folio: string; name: string; delivery: string }[]
+  /** Leyenda de Mini Clay (pieza con acrílico, no va al horno, se entrega hoy). */
+  miniClayLegend?: string | null
   money: (n: number) => string
 }
 
@@ -67,5 +69,6 @@ export function printCustomerTicket(t: TicketData) {
     (t.tip ? `<div class="row"><span>Propina</span><span>${esc(t.money(t.tip))}</span></div>` : '') +
     `<div class="row big"><span>Total</span><span>${esc(t.money(t.total))}</span></div><p>Pago: ${esc(t.payments)}</p>` +
     (t.pieces?.length ? '<hr><p><b>Tus piezas</b></p>' + t.pieces.map((p) => `<p>${esc(p.folio)} · ${esc(p.name)}<br>Lista del ${esc(p.delivery)}</p>`).join('') + '<p>Te avisamos por WhatsApp.</p>' : '') +
+    (t.miniClayLegend ? `<hr><p><b>MINI CLAY · te la llevas hoy</b></p><p>${esc(t.miniClayLegend)}</p>` : '') +
     '<hr><p>¡Gracias por pintar con nosotros!</p>', `Ticket ${t.receipt}`)
 }
