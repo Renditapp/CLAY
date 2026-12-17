@@ -25,7 +25,7 @@ Adaptación de [Pronto](https://github.com/SGrappelli/pronto) (licencia MIT) par
 4. **Hosting**: Vercel (gratis para empezar) o Docker en cualquier servidor. En Vercel solo hay que importar el repositorio y pegar las variables.
 5. **Tu negocio**: entra a la app, regístrate y crea el negocio.
 6. **Catálogo inicial**: en Supabase → SQL Editor corre `supabase/seed/arcilla06_catalogo.sql` una sola vez. Carga la carta del 17-nov y las 163 piezas del cotizador vigente del 12-nov (con clave, tamaño, precio y costo), los paquetes Escuelas ($299, mín. 15) y Peque (mín. 8, **precio pendiente: quedó en $1**), y pone la moneda en pesos y la zona horaria de México.
-   - **Mini Clay** (niños 3 a 8 años, acrílico, **no se hornea**): después de la migración 043 corre `supabase/seed/arcilla06_mini_clay.sql`. Carga 15 productos (con jugo, merienda, hermanos y cumpleaños desde 8 niños, sin oso en cumpleaños). No crean folio ni orden de quema; la bebida del paquete sale en la comanda de barra y al cobrar se imprimen stickers "MINI CLAY · NO HORNEAR".
+   - **Mini Clay** (niños 3 a 8 años, acrílico, **no se hornea**): después de la migración 043 corre `supabase/seed/arcilla06_mini_clay.sql`. Carga 11 productos (con jugo, hermanos y cumpleaños desde 8 niños, sin oso en cumpleaños). No crean folio ni orden de quema; la bebida del paquete sale en la comanda de barra y al cobrar se imprimen stickers "MINI CLAY · NO HORNEAR".
 7. **PIN de dueña**: entra a Cotizador y crea tu PIN la primera vez.
 
 ## Mercado Pago (opcional)

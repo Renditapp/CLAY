@@ -185,15 +185,16 @@ Para poner el sistema en línea falta además un proyecto de Supabase aparte. Nu
 
 Niños de 3 a 8 años. Pieza de bizcocho pintada con acrílico: **no se hornea** y se la llevan el mismo día. Pestaña propia "Mini Clay" en Caja, con la etiqueta **NO HORNEAR · se entrega hoy** en cada producto y en el ticket.
 
-| Pieza (todas con jugo) | Con jugo | Merienda (chocolate frío o caliente + galleta) | Hermanos (2 iguales + 2 jugos) | Cumpleaños por niño (mín. 8) |
-|---|---|---|---|---|
-| Puerco alcancía | $185 | $299 | $349 | $329 |
-| Muñeco maceta sentado | $185 | $299 | $349 | $329 |
-| Maceta hexagonal geo | $155 | $269 | $289 | $299 |
-| Oso geo | $235 | $349 | $449 | no aplica |
+| Pieza (todas con jugo) | Con jugo | Hermanos (2 iguales + 2 jugos) | Cumpleaños por niño (mín. 8) |
+|---|---|---|---|
+| Puerco alcancía | $185 | $349 | $329 |
+| Muñeco maceta sentado | $185 | $349 | $329 |
+| Maceta hexagonal geo | $155 | $289 | $299 |
+| Oso geo | $235 | $449 | no aplica |
 
 - No crea folio, ni orden de quema, ni aviso de WhatsApp de pieza lista. La base de datos lo bloquea (migración 043).
-- La bebida del paquete sale en la comanda de barra.
+- La bebida del paquete sale en la comanda de barra. Sin merienda (quitada el 17-dic).
+- El cumpleaños Mini Clay se vende desde la pestaña Paquetes.
 - Al cobrar se imprimen stickers "MINI CLAY · NO HORNEAR" (uno por pieza; Hermanos = 2) para ponerlos debajo de la pieza.
 - El ticket lleva la leyenda: pieza decorativa, no apta para horno, microondas, lavavajillas ni alimentos.
 - Fuente: Word `MINI_CLAY_NINOS_PROPUESTA_2026-12-16.docx`; oso fuera del cumpleaños por decisión del 17-dic.
