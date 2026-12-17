@@ -3,18 +3,43 @@
  * Business rules shared by the POS, the piece board, the cotizador and the corte.
  */
 
-export type ProductKind = 'barra' | 'ceramica' | 'paquete' | 'extra'
+export type ProductKind = 'barra' | 'ceramica' | 'paquete' | 'miniclay' | 'extra'
 
 export const KIND_TABS: { kind: ProductKind; label: string }[] = [
   { kind: 'barra', label: 'Barra' },
   { kind: 'ceramica', label: 'Cerámica' },
   { kind: 'paquete', label: 'Paquetes' },
+  { kind: 'miniclay', label: 'Mini Clay' },
   { kind: 'extra', label: 'Extras' },
 ]
 
-/** A ceramic piece or a package seat creates one folio per unit sold. */
+/** A ceramic piece or a package seat creates one folio per unit sold. Mini Clay never does. */
 export function makesFolio(kind: ProductKind | null | undefined): boolean {
   return kind === 'ceramica' || kind === 'paquete'
+}
+
+/**
+ * MINI CLAY (niños de 3 a 8 años): bizcocho pintado con acrílico, NO se hornea y se entrega el mismo día.
+ * No crea folio, ni orden de quema, ni aviso de "pieza lista".
+ */
+export function isNoKiln(kind: ProductKind | null | undefined): boolean {
+  return kind === 'miniclay'
+}
+export const MINI_CLAY_BADGE = 'NO HORNEAR · se entrega hoy'
+export const MINI_CLAY_LEGEND = 'Pieza MINI CLAY decorativa (acrílico): no apta para horno, microondas, lavavajillas ni alimentos. Se limpia con trapo seco.'
+
+/** Lo que barra prepara para cada paquete Mini Clay (va en la comanda). Se lee de la categoría del producto. */
+export function miniClayBar(category: string | null | undefined): string {
+  const c = (category ?? '').toLowerCase()
+  if (c.includes('merienda')) return 'Chocolate frío o caliente (preguntar) + galleta'
+  if (c.includes('hermanos')) return '2 jugos'
+  if (c.includes('cumple')) return 'Chocolate frío + galleta + jugo + palomitas (por niño)'
+  return '1 jugo'
+}
+
+/** Piezas físicas por unidad vendida (Hermanos = 2 piezas iguales). */
+export function miniClayPieces(category: string | null | undefined): number {
+  return (category ?? '').toLowerCase().includes('hermanos') ? 2 : 1
 }
 
 export type PayMethod = 'cash' | 'mp_point' | 'mp_qr' | 'transfer'
