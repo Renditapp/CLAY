@@ -60,6 +60,9 @@ interface SoldPiece {
 }
 
 const kindOf = (s: Service): ProductKind => (s.kind ?? 'barra') as ProductKind
+/** Mini Clay birthdays are sold from the Paquetes tab, but stay Mini Clay (no kiln, no folio). */
+const tabOf = (s: Service): ProductKind =>
+  kindOf(s) === 'miniclay' && (s.category ?? '').toLowerCase().includes('cumple') ? 'paquete' : kindOf(s)
 
 export function POSTerminal({
   businessId, businessName, currency, services: initialServices, employees: initialEmployees,
@@ -241,7 +244,7 @@ export function POSTerminal({
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
     return activeServices.filter((s) =>
-      q ? (s.name.toLowerCase().includes(q) || (s.piece_code ?? '').toLowerCase().includes(q)) : kindOf(s) === kindTab)
+      q ? (s.name.toLowerCase().includes(q) || (s.piece_code ?? '').toLowerCase().includes(q)) : tabOf(s) === kindTab)
   }, [activeServices, kindTab, search])
   const groups = useMemo(() => {
     const map = new Map<string, Service[]>()
